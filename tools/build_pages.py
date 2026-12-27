@@ -4,7 +4,7 @@ Safe to rerun: it never touches booking/ content (only its nav, css version and 
 import re, json, os, html, sys
 ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'content-src')
-CSSV = '6'
+CSSV = '7'
 def rd(p): return open(os.path.join(ROOT, p), encoding='utf-8').read()
 def wr(p, s):
     full = os.path.join(ROOT, p); os.makedirs(os.path.dirname(full) or '.', exist_ok=True)
@@ -42,9 +42,10 @@ TEMPLATE = rd('about/index.html')
 head_part, rest = TEMPLATE.split('<main id="main">', 1)
 tail_part = rest.split('</main>', 1)[1]
 
-def page(path, title, main_html, extra_head=''):
+def page(path, title, main_html, extra_head='', body_class=''):
     h = re.sub(r'<title>.*?</title>', '<title>%s – עידן הבריאות</title>' % title, head_part, count=1)
     if extra_head: h = h.replace('</head>', extra_head + '</head>', 1)
+    if body_class: h = h.replace('<body>', '<body class="%s">' % body_class, 1)
     s = h + '<main id="main">' + main_html + '</main>' + tail_part
     wr(path, fix_common(s, '../'))
 
@@ -86,7 +87,7 @@ consult_main = (
  '<p class="note-small">הייעוץ ניתן באמצעות בינה מלאכותית למידע כללי בלבד ואינו מהווה אבחון, טיפול או תחליף לייעוץ רפואי. אין למסור פרטים רפואיים מזהים בצ׳אט. במצב חירום יש לפנות לעזרה רפואית דחופה.</p>'
  '</article></div>')
 page('consultation/index.html', 'ייעוץ עם ד״ר צ׳אן יאמן', consult_main,
-     '<script src="../assets/chat-config.js?v=1" defer></script><script src="../assets/site-docs.js?v=1" defer></script><script src="../assets/chat.js?v=1" defer></script>')
+     '<script src="../assets/chat-config.js?v=1" defer></script><script src="../assets/site-docs.js?v=1" defer></script><script src="../assets/chat.js?v=1" defer></script>', 'consult-page')
 
 # ---------- existing pages: nav, css, chat button ----------
 for p, pre in [('index.html', ''), ('booking/index.html', '../'), ('privacy/index.html', '../'),
