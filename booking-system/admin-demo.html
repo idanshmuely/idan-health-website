@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ניהול תורים – הדגמה</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Varela+Round&amp;display=swap">
+<style>
+:root{--forest:#173f33;--green:#335f4b;--cream:#faf7ed;--sage:#eaf1e8;--line:#dde3da;--ink:#22362e;--red:#a32d2d;--gold:#c6a56a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#f6f4ec;color:var(--ink);font:16px/1.6 'Varela Round',Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--forest);color:#fff;padding:12px 16px}
+header h1{margin:0;font-size:18px}
+.nav{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.nav button,.nav input{font:inherit;border-radius:12px;border:0;padding:8px 12px;min-height:44px}
+.nav button{background:#ffffff22;color:#fff;cursor:pointer}
+.nav input{background:#fff;color:var(--ink);flex:1;min-width:150px}
+main{max-width:640px;margin:0 auto;padding:16px}
+.daytitle{font-size:20px;color:var(--forest);margin:4px 0 2px}
+.summary{color:#5d6d63;margin:0 0 14px;font-size:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 10px}
+.card.free{background:var(--sage);border-color:#c9dccb}
+.card.closed{background:#f3eeee;border-color:#e2d2d2}
+.card.other{background:#f4f4f2;color:#5d6460}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.time{font-weight:bold;direction:ltr;white-space:nowrap}
+.label{font-size:12px;border-radius:20px;padding:2px 10px;background:#fff;border:1px solid var(--line);white-space:nowrap}
+.name{font-size:17px;margin:4px 0 0}
+.phone a{color:var(--green)}
+.slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.slot{font-size:13px;background:#fff;border-radius:20px;padding:2px 10px;border:1px solid #b8cfbc;direction:ltr}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button.b,a.b{font:inherit;font-size:15px;border:0;border-radius:24px;padding:9px 16px;min-height:44px;cursor:pointer;background:var(--forest);color:#fff;text-decoration:none;display:inline-flex;align-items:center}
+button.o{background:#fff;color:var(--forest);border:1px solid var(--forest)}
+button.r{background:var(--red)}
+a.wa{background:#177b55}
+.panel{background:var(--cream);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.panel label{display:block;font-size:14px;color:var(--forest);margin:6px 0 2px;font-weight:bold}
+.panel input{font:inherit;font-size:16px;width:100%;padding:9px 12px;border:1px solid #c9d3c9;border-radius:12px;background:#fff}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.check{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px}
+.check input{width:20px;height:20px}
+.msg{min-height:1.2em;font-size:14px;margin:6px 0 0}
+.err{color:var(--red)}
+.ok{color:var(--green)}
+h2{font-size:17px;color:var(--forest);margin:22px 0 8px}
+.tools{display:grid;gap:10px}
+details.tool{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-height:32px;display:flex;align-items:center}
+.demo{background:#fff9e6;border:2px dashed var(--gold);border-radius:14px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.empty{color:#5d6d63;text-align:center;padding:16px}
+.loading{opacity:.55;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>ניהול תורים – עידן הבריאות</h1>
+  <div class="nav">
+    <button type="button" id="prev" aria-label="יום קודם">› קודם</button>
+    <input type="date" id="date" aria-label="בחירת יום">
+    <button type="button" id="next" aria-label="יום הבא">הבא ‹</button>
+    <button type="button" id="today">היום</button>
+  </div>
+</header>
+<main>
+  <p id="demo" class="demo" hidden><strong>מצב הדגמה:</strong> השמות והשעות כאן מומצאים, ושום דבר לא נשמר ביומן.</p>
+  <p class="daytitle" id="daytitle"></p>
+  <p class="summary" id="summary" aria-live="polite"></p>
+  <div id="list"></div>
+  <p class="msg" id="topmsg" aria-live="polite"></p>
+
+  <h2>פעולות ליום הזה</h2>
+  <div class="tools">
+    <details class="tool">
+      <summary>פתיחת שעות להזמנה</summary>
+      <div class="two"><div><label for="openFrom">מ-</label><input type="time" id="openFrom" step="600" value="09:00"></div>
+      <div><label for="openTo">עד</label><input type="time" id="openTo" step="600" value="13:00"></div></div>
+      <div class="acts"><button type="button" class="b" id="openGo">פתיחה</button></div>
+      <p class="msg" id="openMsg" aria-live="polite"></p>
+    </details>
+    <details class="tool">
+      <summary>סגירת שעות</summary>
+      <div class="two"><div><label for="closeFrom">מ-</label><input type="time" id="closeFrom" step="600" value="09:00"></div>
+      <div><label for="closeTo">עד</label><input type="time" id="closeTo" step="600" value="10:00"></div></div>
+      <div class="acts"><button type="button" class="b" id="closeGo">סגירה</button></div>
+      <p class="msg" id="closeMsg" aria-live="polite"></p>
+    </details>
+    <details class="tool">
+      <summary>הוספת תור ידנית</summary>
+      <label for="addName">שם המטופל</label><input id="addName" autocomplete="off" maxlength="60">
+      <label for="addPhone">טלפון</label><input id="addPhone" type="tel" inputmode="tel" dir="ltr" maxlength="20">
+      <label for="addTime">שעה</label><input type="time" id="addTime" step="600" value="09:00">
+      <div class="acts"><button type="button" class="b" id="addGo">הוספה</button></div>
+      <p class="msg" id="addMsg" aria-live="polite"></p>
+    </details>
+  </div>
+</main>
+<script>
+(function () {
+  var TZ = 'Asia/Jerusalem';
+  var hasServer = typeof google !== 'undefined' && google.script && google.script.run;
+  var $ = function (id) { return document.getElementById(id); };
+  var keyFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+  var dayFmt = new Intl.DateTimeFormat('he-IL', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
+  var tFmt = new Intl.DateTimeFormat('he-IL', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
+  var shortFmt = new Intl.DateTimeFormat('he-IL', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'numeric' });
+  function hm(ms) { return tFmt.format(new Date(ms)); }
+  function todayKey() { return keyFmt.format(new Date()); }
+  function shiftKey(key, days) { return keyFmt.format(new Date(Date.parse(key + 'T12:00:00Z') + days * 86400000)); }
+  var current = todayKey();
+
+  /* ---------- שרת אמיתי או הדגמה ---------- */
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (!hasServer) return demo[fn].apply(null, args);
+    return new Promise(function (resolve, reject) {
+      var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e); });
+      r[fn].apply(r, args);
+    });
+  }
+
+  var demo = (function () {
+    var events = [], seq = 0;
+    function at(key, hhmm) {
+      var guess = Date.parse(key + 'T' + hhmm + ':00Z');
+      var local = new Date(guess).toLocaleString('en-GB', { timeZone: TZ, hour12: false, hour: '2-digit', minute: '2-digit' });
+      var diff = (parseInt(local.slice(0, 2), 10) % 24) * 60 + parseInt(local.slice(3, 5), 10) - (parseInt(hhmm.slice(0, 2), 10) * 60 + parseInt(hhmm.slice(3, 5), 10));
+      if (diff < -720) diff += 1440; if (diff > 720) diff -= 1440;
+      return guess - diff * 60000;
+    }
+    function add(key, from, to, title, phone, extra) {
+      var e = { id: 'd' + (++seq), start: at(key, from), end: at(key, to), title: title, phone: phone || '', fromSite: false, recurring: false, mine: true };
+      for (var k in extra || {}) e[k] = extra[k];
+      events.push(e); return e;
+    }
+    for (var d = 0; d < 7; d++) {
+      var k = shiftKey(todayKey(), d);
+      var wd = new Date(k + 'T12:00:00Z').getUTCDay();
+      if (wd === 5 || wd === 6) continue;
+      add(k, '09:00', '13:00', 'פנוי', '', { recurring: d % 2 === 0 });
+      add(k, '09:40', '10:20', ['נועה לוי', 'דוד כהן', 'מיכל ברק', 'יעל אדם', 'רון שחר'][d % 5], '0501234567', { fromSite: true });
+      add(k, '11:00', '11:40', ['אורי טל', 'שירה גל', 'עמית רז', 'ליאת בן', 'גיל אור'][d % 5], '0529876543');
+      if (d % 2) add(k, '16:30', '17:15', 'חוג כדורגל', '', { mine: false });
+    }
+    function kind(e) { return e.title === 'פנוי' ? 'free' : e.title === 'סגור' ? 'closed' : e.mine ? 'appointment' : 'other'; }
+    function busyOverlap(s, en, except) { return events.some(function (e) { return e !== except && kind(e) !== 'free' && e.start < en && e.end > s; }); }
+    function covered(s, en) { return events.some(function (e) { return kind(e) === 'free' && e.start <= s && e.end >= en; }); }
+    function find(id, s) { return events.filter(function (e) { return e.id === id && e.start === Number(s); })[0]; }
+    function wait(v) { return new Promise(function (r) { setTimeout(function () { r(v); }, 250); }); }
+    function slotsOf(key) {
+      var start = at(key, '00:00'), end = at(shiftKey(key, 1), '00:00'), out = [];
+      events.filter(function (e) { return kind(e) === 'free' && e.start < end && e.end > start; }).forEach(function (f) {
+        var t = f.start;
+        while (t + 2400000 <= f.end) {
+          var clash = events.filter(function (e) { return kind(e) !== 'free' && e.start < t + 2400000 && e.end > t; })[0];
+          if (clash) { t = Math.max(t + 60000, clash.end); continue; }
+          out.push(t); t += 2400000;
+        }
+      });
+      return out;
+    }
+    return {
+      adminDay: function (key) {
+        var start = at(key, '00:00'), end = at(shiftKey(key, 1), '00:00');
+        var items = events.filter(function (e) { return e.start < end && e.end > start; }).map(function (e) {
+          return { id: e.id, start: e.start, end: e.end, kind: kind(e), allDay: false, title: e.title, phone: kind(e) === 'appointment' ? e.phone : '', recurring: e.recurring, fromSite: e.fromSite };
+        }).sort(function (a, b) { return a.start - b.start; });
+        return wait({ ok: true, dateKey: key, items: items, open: slotsOf(key), slotMinutes: 40 });
+      },
+      adminOpen: function (key, from, to) { add(key, from, to, 'פנוי'); return wait({ ok: true }); },
+      adminClose: function (key, from, to) { add(key, from, to, 'סגור'); return wait({ ok: true }); },
+      adminRemoveBlock: function (id, s) { var e = find(id, s); if (!e) return wait({ ok: false, error: 'not_found' }); if (e.recurring) return wait({ ok: false, error: 'recurring' }); events.splice(events.indexOf(e), 1); return wait({ ok: true }); },
+      adminAdd: function (name, phone, key, time, force) {
+        var s = at(key, time), en = s + 2400000;
+        if (!force && busyOverlap(s, en)) return wait({ ok: false, error: 'overlap' });
+        add(key, time, hm(en), name, (phone || '').replace(/\D/g, '')); return wait({ ok: true });
+      },
+      adminCancel: function (id, s, reopen) {
+        var e = find(id, s); if (!e) return wait({ ok: false, error: 'not_found' });
+        var info = { ok: true, name: e.title, phone: e.phone, start: e.start };
+        var cov = covered(e.start, e.end);
+        if (reopen) { if (cov) events.splice(events.indexOf(e), 1); else { e.title = 'פנוי'; e.phone = ''; } }
+        else { if (cov) { e.title = 'סגור'; e.phone = ''; } else events.splice(events.indexOf(e), 1); }
+        return wait(info);
+      },
+      adminMove: function (id, s, key, time, reopen, force) {
+        var e = find(id, s); if (!e) return wait({ ok: false, error: 'not_found' });
+        var ns = at(key, time), dur = e.end - e.start;
+        if (!force && busyOverlap(ns, ns + dur, e)) return wait({ ok: false, error: 'overlap' });
+        var os = e.start, oe = e.end, cov = covered(os, oe);
+        e.start = ns; e.end = ns + dur;
+        if (reopen && !cov) events.push({ id: 'd' + (++seq), start: os, end: oe, title: 'פנוי', phone: '', mine: true });
+        if (!reopen && cov) events.push({ id: 'd' + (++seq), start: os, end: oe, title: 'סגור', phone: '', mine: true });
+        return wait({ ok: true, name: e.title, phone: e.phone, start: ns, oldStart: os });
+      }
+    };
+  })();
+
+  /* ---------- תצוגה ---------- */
+  var errors = {
+    busy: 'המערכת עמוסה רגע. נסו שוב.', not_found: 'האירוע לא נמצא. אולי השתנה ביומן. רעננו את היום.',
+    recurring: 'זה אירוע חוזר. כדי לא לשנות את כל הסדרה, שנו אותו ביומן גוגל.', short: 'טווח השעות קצר מדי.',
+    name: 'נא למלא שם.', phone: 'מספר הטלפון לא תקין.', no_access: 'אין גישה. צריך להיות מחוברים לחשבון הגוגל של המרפאה.'
+  };
+  function errText(e) {
+    var code = e && (e.error || (e.message && e.message.replace(/^.*Error:\s*/, '')));
+    return errors[code] || 'משהו השתבש. נסו שוב.';
+  }
+  function el(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; }
+  function btn(text, cls, onClick) { var b = el('button', 'b ' + (cls || ''), text); b.type = 'button'; b.addEventListener('click', onClick); return b; }
+  function intl(phone) { var d = String(phone || '').replace(/\D/g, ''); return d.charAt(0) === '0' ? '972' + d.slice(1) : d; }
+  function waLink(phone, text) { return 'https://wa.me/' + intl(phone) + '?text=' + encodeURIComponent(text); }
+
+  function load() {
+    $('date').value = current;
+    $('daytitle').textContent = dayFmt.format(new Date(Date.parse(current + 'T12:00:00Z')));
+    $('list').classList.add('loading');
+    return call('adminDay', current).then(render).catch(function (e) {
+      $('list').classList.remove('loading');
+      $('list').innerHTML = ''; $('summary').textContent = errText(e);
+    });
+  }
+
+  function render(data) {
+    var list = $('list'); list.classList.remove('loading'); list.innerHTML = '';
+    var appts = data.items.filter(function (i) { return i.kind === 'appointment'; }).length;
+    $('summary').textContent = appts + ' תורים · ' + data.open.length + ' תורים פנויים להזמנה באתר';
+    if (!data.items.length) list.appendChild(el('p', 'empty', 'אין אירועים ביום הזה. אפשר לפתוח שעות למטה.'));
+    data.items.forEach(function (it) { list.appendChild(card(it, data.open)); });
+  }
+
+  var labels = { free: 'פנוי להזמנה', closed: 'סגור', appointment: 'תור', other: 'אירוע אחר' };
+
+  function card(it, open) {
+    var c = el('div', 'card ' + it.kind);
+    var row = el('div', 'row');
+    row.appendChild(el('span', 'time', it.allDay ? 'כל היום' : hm(it.start) + '–' + hm(it.end)));
+    row.appendChild(el('span', 'label', labels[it.kind] + (it.fromSite ? ' · מהאתר' : '') + (it.recurring ? ' · חוזר' : '')));
+    c.appendChild(row);
+    if (it.kind === 'appointment' || it.kind === 'other') c.appendChild(el('p', 'name', it.title));
+    if (it.phone) {
+      var p = el('p', 'phone'); var a = el('a', null, it.phone); a.href = 'tel:' + it.phone; a.dir = 'ltr'; p.appendChild(a); c.appendChild(p);
+    }
+    if (it.kind === 'free') {
+      var mine = open.filter(function (s) { return s >= it.start && s < it.end; });
+      var slots = el('div', 'slots');
+      if (!mine.length) slots.appendChild(el('span', null, 'כל השעות כאן תפוסות'));
+      mine.forEach(function (s) { slots.appendChild(el('span', 'slot', hm(s))); });
+      c.appendChild(slots);
+    }
+    var acts = el('div', 'acts'), panel = el('div'), msg = el('p', 'msg'); msg.setAttribute('aria-live', 'polite');
+    if ((it.kind === 'free' || it.kind === 'closed') && !it.recurring) {
+      acts.appendChild(btn(it.kind === 'free' ? 'מחיקת הזמן הפנוי' : 'פתיחה מחדש', 'o', function () {
+        call('adminRemoveBlock', it.id, it.start).then(function (r) { if (r.ok) load(); else { msg.className = 'msg err'; msg.textContent = errText(r); } })
+          .catch(function (e) { msg.className = 'msg err'; msg.textContent = errText(e); });
+      }));
+    }
+    if (it.kind === 'appointment' && !it.recurring) {
+      acts.appendChild(btn('העברה', 'o', function () { panel.innerHTML = ''; panel.appendChild(movePanel(it, msg)); }));
+      acts.appendChild(btn('ביטול', 'o', function () { panel.innerHTML = ''; panel.appendChild(cancelPanel(it, msg)); }));
+    }
+    if (it.recurring && (it.kind === 'appointment' || it.kind === 'free')) c.appendChild(el('p', 'msg', 'אירוע חוזר: שינויים בו עושים ביומן גוגל.'));
+    if (acts.childNodes.length) c.appendChild(acts);
+    c.appendChild(panel); c.appendChild(msg);
+    return c;
+  }
+
+  function reopenBox(id, text) {
+    var w = el('label', 'check'); var i = el('input'); i.type = 'checkbox'; i.checked = true; i.id = id;
+    w.appendChild(i); w.appendChild(document.createTextNode(text)); return { wrap: w, input: i };
+  }
+
+  function movePanel(it, msg) {
+    var p = el('div', 'panel');
+    var two = el('div', 'two');
+    var d1 = el('div'), l1 = el('label', null, 'יום'), i1 = el('input'); i1.type = 'date'; i1.value = current; i1.id = 'mv-d-' + it.id;
+    l1.htmlFor = i1.id; d1.appendChild(l1); d1.appendChild(i1);
+    var d2 = el('div'), l2 = el('label', null, 'שעה'), i2 = el('input'); i2.type = 'time'; i2.step = 600; i2.value = hm(it.start); i2.id = 'mv-t-' + it.id;
+    l2.htmlFor = i2.id; d2.appendChild(l2); d2.appendChild(i2);
+    two.appendChild(d1); two.appendChild(d2); p.appendChild(two);
+    var ro = reopenBox('mv-r-' + it.id, 'לפתוח את השעה הישנה להזמנה באתר'); p.appendChild(ro.wrap);
+    var acts = el('div', 'acts');
+    function go(force) {
+      msg.className = 'msg'; msg.textContent = 'מעביר...';
+      call('adminMove', it.id, it.start, i1.value, i2.value, ro.input.checked, !!force).then(function (r) {
+        if (r.ok) { done(msg, r, 'move'); return; }
+        if (r.error === 'overlap') { askForce(msg, 'בזמן הזה כבר יש אירוע ביומן. להעביר בכל זאת?', function () { go(true); }); return; }
+        msg.className = 'msg err'; msg.textContent = errText(r);
+      }).catch(function (e) { msg.className = 'msg err'; msg.textContent = errText(e); });
+    }
+    acts.appendChild(btn('אישור ההעברה', '', function () { go(false); }));
+    p.appendChild(acts);
+    return p;
+  }
+
+  function cancelPanel(it, msg) {
+    var p = el('div', 'panel');
+    p.appendChild(el('p', null, 'לבטל את התור של ' + it.title + ' ב-' + hm(it.start) + '?'));
+    var ro = reopenBox('cn-r-' + it.id, 'לפתוח את השעה להזמנה באתר'); p.appendChild(ro.wrap);
+    var acts = el('div', 'acts');
+    acts.appendChild(btn('כן, לבטל', 'r', function () {
+      msg.className = 'msg'; msg.textContent = 'מבטל...';
+      call('adminCancel', it.id, it.start, ro.input.checked).then(function (r) {
+        if (r.ok) { done(msg, r, 'cancel'); return; }
+        msg.className = 'msg err'; msg.textContent = errText(r);
+      }).catch(function (e) { msg.className = 'msg err'; msg.textContent = errText(e); });
+    }));
+    p.appendChild(acts);
+    return p;
+  }
+
+  function askForce(msg, text, yes) {
+    msg.className = 'msg err'; msg.textContent = text + ' ';
+    msg.appendChild(btn('כן', 'o', yes));
+  }
+
+  function done(msg, r, kind) {
+    load().then(function () {
+      var top = $('topmsg'); top.className = 'msg ok'; top.innerHTML = '';
+      var when = shortFmt.format(new Date(r.start)) + ' בשעה ' + hm(r.start);
+      top.appendChild(document.createTextNode(kind === 'move' ? 'התור של ' + r.name + ' הועבר ל' + when + '. ' : 'התור של ' + r.name + ' בוטל. '));
+      if (r.phone) {
+        var text = kind === 'move'
+          ? 'שלום ' + r.name + ', התור שלך הועבר ל' + when + '. אם המועד לא מתאים, אפשר לכתוב לי כאן.\nעידן הבריאות'
+          : 'שלום ' + r.name + ', התור שלך ב' + when + ' בוטל. אשמח לקבוע מועד אחר, אפשר לכתוב לי כאן.\nעידן הבריאות';
+        var a = el('a', 'b wa', 'הודעה למטופל בוואטסאפ'); a.href = waLink(r.phone, text); a.target = '_blank'; a.rel = 'noopener noreferrer';
+        top.appendChild(a);
+      }
+      top.scrollIntoView({ block: 'center' });
+    });
+  }
+
+  function simple(fn, msgId, args, okText) {
+    var m = $(msgId); m.className = 'msg'; m.textContent = '...';
+    return call.apply(null, [fn].concat(args)).then(function (r) {
+      if (r.ok) { m.className = 'msg ok'; m.textContent = okText; load(); return; }
+      if (r.error === 'overlap') { askForce(m, 'בזמן הזה כבר יש אירוע ביומן. להוסיף בכל זאת?', function () { simple(fn, msgId, args.slice(0, 4).concat([true]), okText); }); return; }
+      m.className = 'msg err'; m.textContent = errText(r);
+    }).catch(function (e) { m.className = 'msg err'; m.textContent = errText(e); });
+  }
+
+  $('openGo').addEventListener('click', function () { simple('adminOpen', 'openMsg', [current, $('openFrom').value, $('openTo').value], 'השעות נפתחו להזמנה.'); });
+  $('closeGo').addEventListener('click', function () { simple('adminClose', 'closeMsg', [current, $('closeFrom').value, $('closeTo').value], 'השעות נסגרו.'); });
+  $('addGo').addEventListener('click', function () {
+    var n = $('addName').value.trim();
+    if (n.length < 2) { $('addMsg').className = 'msg err'; $('addMsg').textContent = errors.name; return; }
+    simple('adminAdd', 'addMsg', [n, $('addPhone').value.trim(), current, $('addTime').value], 'התור נוסף.').then(function () { $('addName').value = ''; $('addPhone').value = ''; });
+  });
+  $('prev').addEventListener('click', function () { current = shiftKey(current, -1); $('topmsg').textContent = ''; load(); });
+  $('next').addEventListener('click', function () { current = shiftKey(current, 1); $('topmsg').textContent = ''; load(); });
+  $('today').addEventListener('click', function () { current = todayKey(); $('topmsg').textContent = ''; load(); });
+  $('date').addEventListener('change', function () { if (this.value) { current = this.value; $('topmsg').textContent = ''; load(); } });
+  if (!hasServer) $('demo').hidden = false;
+  load();
+})();
+</script>
+</body>
+</html>

@@ -66,11 +66,11 @@
     function iso(ms) { return new Date(ms).toISOString(); }
     function wait(v) { return new Promise(function (r) { setTimeout(function () { r(v); }, 400); }); }
     return {
-      slots: function () { return wait({ ok: true, changeLimitMinutes: 120, slots: free().map(function (s) { return { start: iso(s), end: iso(s + SLOT_MS) }; }) }); },
+      slots: function () { return wait({ ok: true, changeLimitMinutes: 720, slots: free().map(function (s) { return { start: iso(s), end: iso(s + SLOT_MS) }; }) }); },
       mine: function (t) {
         var b = data().bookings[t];
         if (!b) return wait({ ok: false, error: 'not_found' });
-        return wait({ ok: true, start: iso(b.start), end: iso(b.start + SLOT_MS), canChange: b.start - Date.now() >= 7200000, changeLimitMinutes: 120 });
+        return wait({ ok: true, start: iso(b.start), end: iso(b.start + SLOT_MS), canChange: b.start - Date.now() >= 43200000, changeLimitMinutes: 720 });
       },
       post: function (body) {
         var d = data(), s = Date.parse(body.start);
@@ -85,13 +85,13 @@
         }
         if (free().indexOf(s) < 0) return wait({ ok: false, error: 'taken' });
         var t = token(); d.bookings[t] = { start: s }; save(d);
-        return wait({ ok: true, start: iso(s), end: iso(s + SLOT_MS), token: t, changeLimitMinutes: 120 });
+        return wait({ ok: true, start: iso(s), end: iso(s + SLOT_MS), token: t, changeLimitMinutes: 720 });
       }
     };
   }
 
   /* ---------- בחירת יום ושעה ---------- */
-  var state = { slots: [], day: null, slot: null, mode: 'book', moving: null, limit: 120 };
+  var state = { slots: [], day: null, slot: null, mode: 'book', moving: null, limit: 720 };
   function setMsg(text, isError) { var m = $('booking-msg'); m.textContent = text || ''; m.className = isError ? 'bk-err' : ''; }
 
   function loadSlots() {
@@ -146,10 +146,16 @@
   function showChoice() {
     if (state.mode === 'move') {
       $('booking-move-to').textContent = range(state.slot.start);
+      var lateMove = state.slot.start - Date.now() < state.limit * 60000;
+      $('bk-move-late').hidden = !lateMove;
+      $('bk-move-late').textContent = 'שימו לב: המועד החדש בעוד פחות מ-' + (state.limit / 60) + ' שעות, ולכן אחרי ההעברה לא יהיה אפשר לשנות או לבטל אותו באתר.';
       $('booking-move').hidden = false; $('bk-move-err').textContent = '';
       $('bk-move-go').focus();
     } else {
       $('booking-chosen').textContent = range(state.slot.start);
+      var late = state.slot.start - Date.now() < state.limit * 60000;
+      $('bk-late-note').hidden = !late;
+      $('bk-late-note').textContent = 'שימו לב: התור הזה בעוד פחות מ-' + (state.limit / 60) + ' שעות, ולכן לא יהיה אפשר לשנות או לבטל אותו באתר. לשינוי אפשר לשלוח הודעה בוואטסאפ.';
       $('booking-form').hidden = false;
       $('bk-name').focus();
     }
@@ -190,7 +196,10 @@
     var link = manageLink(token);
     $('bk-link').value = link;
     $('bk-wa').href = 'https://wa.me/?text=' + encodeURIComponent('התור שלי בעידן הבריאות: ' + when(start) + '\nלשינוי או ביטול: ' + link);
-    $('bk-limit-note').textContent = 'אפשר לשנות או לבטל עד ' + (state.limit / 60) + ' שעות לפני הטיפול, דרך הקישור האישי. הקישור נשמר גם בדפדפן הזה, ואפשר לשלוח אותו לעצמכם בוואטסאפ.';
+    var lateDone = start - Date.now() < state.limit * 60000;
+    $('bk-limit-note').textContent = lateDone
+      ? 'התור בעוד פחות מ-' + (state.limit / 60) + ' שעות, ולכן אי אפשר לשנות או לבטל אותו באתר. לשינוי אפשר לשלוח הודעה בוואטסאפ.'
+      : 'אפשר לשנות או לבטל עד ' + (state.limit / 60) + ' שעות לפני הטיפול, דרך הקישור האישי. הקישור נשמר גם בדפדפן הזה, ואפשר לשלוח אותו לעצמכם בוואטסאפ.';
     done.scrollIntoView({ block: 'start' });
   }
 
@@ -222,12 +231,12 @@
 
   $('bk-mine-move').addEventListener('click', function () {
     state.mode = 'move'; state.slot = null;
-    $('booking-pick-title').textContent = 'בחרו מועד חדש לתור';
+    $('booking-pick-title').textContent = 'בחרו מועד חדש לתור'; $('booking-pick-help').textContent = 'בחרו יום ושעה חדשים, ואשרו את ההעברה.';
     app.hidden = false; renderTimes();
     $('booking-pick-title').scrollIntoView({ block: 'start' });
   });
   $('bk-move-back').addEventListener('click', function () {
-    state.mode = 'book'; state.slot = null; $('booking-pick-title').textContent = 'קביעת תור חדש'; renderTimes();
+    state.mode = 'book'; state.slot = null; $('booking-pick-title').textContent = 'קביעת תור חדש'; $('booking-pick-help').textContent = 'בחרו יום ושעה פנויים לטיפול (40 דקות), ומלאו שם וטלפון.'; renderTimes();
   });
   $('bk-move-go').addEventListener('click', function () {
     var btn = this, err = $('bk-move-err'); btn.disabled = true; err.textContent = '';

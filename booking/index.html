@@ -20,12 +20,13 @@
 </section>
 <div id="booking-app" hidden>
 <h2 id="booking-pick-title" class="bk-pick-title">קביעת תור חדש</h2>
-<p>בחרו יום ושעה פנויים לטיפול (40 דקות), ומלאו שם וטלפון.</p>
+<p id="booking-pick-help">בחרו יום ושעה פנויים לטיפול (40 דקות), ומלאו שם וטלפון.</p>
 <p id="booking-msg" role="status" aria-live="polite"></p>
 <div id="booking-days" class="bk-days" aria-label="בחירת יום"></div>
 <div id="booking-times" class="bk-times" aria-label="בחירת שעה"></div>
 <div id="booking-move" class="bk-form" hidden>
 <p class="bk-chosen">להעביר את התור ל: <strong id="booking-move-to"></strong></p>
+<p id="bk-move-late" class="booking-note" hidden></p>
 <p id="bk-move-err" class="bk-err" aria-live="polite"></p>
 <div class="bk-actions"><button type="button" class="pill" id="bk-move-go">אישור ההעברה</button><button type="button" class="pill pill-outline" id="bk-move-back">ביטול השינוי</button></div>
 </div>
@@ -34,9 +35,10 @@
 <label for="bk-name">שם מלא</label><input id="bk-name" name="name" autocomplete="name" required maxlength="60">
 <label for="bk-phone">טלפון</label><input id="bk-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" dir="ltr" required maxlength="20" placeholder="050-0000000">
 <input id="bk-website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="bk-hp">
+<p id="bk-late-note" class="booking-note" hidden></p>
 <p id="bk-err" class="bk-err" aria-live="polite"></p>
 <button id="bk-submit" class="pill" type="submit">קביעת התור</button>
 </form>
 </div>
-<p style="margin-top:24px">תור שנקבע בטלפון או בוואטסאפ, או שינוי פחות משעתיים לפני הטיפול: אפשר לשלוח הודעה בוואטסאפ.</p>
-</article></div></main><script src="../assets/booking-config.js?v=4"></script><script src="../assets/booking.js?v=4"></script><section class="cta-band"><div class="wrap"><h2>מוכנים לעשות צעד לעבר איזון?</h2><p>נשמח להכיר, להקשיב ולבדוק יחד מה מתאים לכם.</p><a class="pill" href="../booking/index.html">קביעת תור אונליין</a></div></section><footer class="site-footer"><div class="wrap footer-flex"><div class="footer-brand"><a href="../index.html"><img src="../assets/idan-health-logo.jpg" alt="עידן הבריאות – רפואה סינית" width="150" height="89" loading="lazy"></a><p>עידן שמואלי | טיפול אישי בגישה קשובה</p></div><div><p><a href="../privacy/index.html">מדיניות פרטיות</a></p><p>© <span id="year">2026</span> עידן הבריאות. כל הזכויות שמורות.</p></div></div></footer><a class="whatsapp-float" href="https://wa.me/972502850950?text=%D7%A9%D7%9C%D7%95%D7%9D%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A7%D7%91%D7%9C%20%D7%A4%D7%A8%D7%98%D7%99%D7%9D%20%D7%95%D7%9C%D7%A7%D7%91%D7%95%D7%A2%20%D7%98%D7%99%D7%A4%D7%95%D7%9C%20%D7%91%D7%A2%D7%99%D7%93%D7%9F%20%D7%94%D7%91%D7%A8%D7%99%D7%90%D7%95%D7%AA" target="_blank" rel="noopener noreferrer" aria-label="שליחת הודעה בוואטסאפ">✆ דברו איתנו</a><script>document.getElementById('year').textContent=new Date().getFullYear();</script></body></html>
+<p style="margin-top:24px">תור שנקבע בטלפון או בוואטסאפ, או שינוי וביטול פחות מ-12 שעות לפני הטיפול: אפשר לשלוח הודעה בוואטסאפ.</p>
+</article></div></main><script src="../assets/booking-config.js?v=4"></script><script src="../assets/booking.js?v=5"></script><section class="cta-band"><div class="wrap"><h2>מוכנים לעשות צעד לעבר איזון?</h2><p>נשמח להכיר, להקשיב ולבדוק יחד מה מתאים לכם.</p><a class="pill" href="../booking/index.html">קביעת תור אונליין</a></div></section><footer class="site-footer"><div class="wrap footer-flex"><div class="footer-brand"><a href="../index.html"><img src="../assets/idan-health-logo.jpg" alt="עידן הבריאות – רפואה סינית" width="150" height="89" loading="lazy"></a><p>עידן שמואלי | טיפול אישי בגישה קשובה</p></div><div><p><a href="../privacy/index.html">מדיניות פרטיות</a></p><p>© <span id="year">2026</span> עידן הבריאות. כל הזכויות שמורות.</p></div></div></footer><a class="whatsapp-float" href="https://wa.me/972502850950?text=%D7%A9%D7%9C%D7%95%D7%9D%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A7%D7%91%D7%9C%20%D7%A4%D7%A8%D7%98%D7%99%D7%9D%20%D7%95%D7%9C%D7%A7%D7%91%D7%95%D7%A2%20%D7%98%D7%99%D7%A4%D7%95%D7%9C%20%D7%91%D7%A2%D7%99%D7%93%D7%9F%20%D7%94%D7%91%D7%A8%D7%99%D7%90%D7%95%D7%AA" target="_blank" rel="noopener noreferrer" aria-label="שליחת הודעה בוואטסאפ">✆ דברו איתנו</a><script>document.getElementById('year').textContent=new Date().getFullYear();</script></body></html>
