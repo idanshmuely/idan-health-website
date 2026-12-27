@@ -1,0 +1,203 @@
+/**
+ * מערכת התורים של עידן הבריאות – Google Apps Script
+ *
+ * איך זה עובד:
+ * - אירוע בשם "פנוי" ביומן פותח את הזמן שלו לקביעת תורים באתר, בתורים של 40 דקות.
+ * - כל אירוע אחר באותו זמן סוגר אותו. מחיקה או הזזה של האירוע פותחת שוב.
+ * - זמן בלי "פנוי" סגור.
+ * - תור שנקבע נכנס ליומן עם שם המטופל, ובתיאור: "טלפון: ..." ו"נקבע דרך האתר".
+ *
+ * הקוד רץ בחשבון גוגל של מי שמפרסם אותו (idanhealth@gmail.com), ולכן אין בו
+ * סיסמאות או מפתחות. האתר רואה רק את השעות הפנויות, לא את שמות האירועים.
+ */
+
+var CONFIG = {
+  FREE_TITLE: 'פנוי',          // שם האירוע שפותח זמן
+  SLOT_MINUTES: 40,            // אורך טיפול
+  DAYS_AHEAD: 30,              // כמה ימים קדימה מוצגים באתר
+  MIN_NOTICE_MINUTES: 120,     // כמה זמן מראש לפחות אפשר לקבוע
+  TIME_ZONE: 'Asia/Jerusalem',
+  CALENDAR_ID: '',             // ריק = היומן הראשי של החשבון שמפרסם את הקוד
+  EXTRA_BLOCKING_CALENDARS: [],// יומנים נוספים שאירועים בהם יסגרו שעות (אופציונלי)
+  MAX_BOOKINGS_PER_PHONE_PER_DAY: 3
+};
+
+/* ---------- לוגיקה טהורה (נבדקת גם מחוץ לגוגל) ---------- */
+
+function isFreeTitle_(title) {
+  return String(title || '').replace(/\s+/g, ' ').trim() === CONFIG.FREE_TITLE;
+}
+
+/** מאחד מרווחי זמן חופפים או צמודים. כל מרווח: {start, end} במילישניות. */
+function mergeIntervals_(list) {
+  var sorted = list.slice().sort(function (a, b) { return a.start - b.start; });
+  var out = [];
+  sorted.forEach(function (iv) {
+    if (iv.end <= iv.start) return;
+    var last = out[out.length - 1];
+    if (last && iv.start <= last.end) {
+      last.end = Math.max(last.end, iv.end);
+    } else {
+      out.push({ start: iv.start, end: iv.end });
+    }
+  });
+  return out;
+}
+
+/**
+ * מחשב תורים פנויים.
+ * freeEvents / busyEvents: [{start, end}] במילישניות.
+ * מחזיר [{start, end}] של תורים פנויים, מסודרים לפי זמן.
+ */
+function computeSlots_(freeEvents, busyEvents, nowMs, opts) {
+  opts = opts || {};
+  var slotMs = (opts.slotMinutes || CONFIG.SLOT_MINUTES) * 60000;
+  var earliest = nowMs + (opts.minNoticeMinutes != null ? opts.minNoticeMinutes : CONFIG.MIN_NOTICE_MINUTES) * 60000;
+  var blocks = mergeIntervals_(freeEvents);
+  var busy = mergeIntervals_(busyEvents);
+  var slots = [];
+  blocks.forEach(function (block) {
+    var t = block.start;
+    while (t + slotMs <= block.end) {
+      var end = t + slotMs;
+      var clash = null;
+      for (var i = 0; i < busy.length; i++) {
+        if (busy[i].start < end && busy[i].end > t) { clash = busy[i]; break; }
+      }
+      if (clash) {
+        t = Math.max(t + 60000, clash.end);
+        continue;
+      }
+      if (t >= earliest) slots.push({ start: t, end: end });
+      t = end;
+    }
+  });
+  return slots;
+}
+
+function normalizePhone_(raw) {
+  var digits = String(raw || '').replace(/[^\d+]/g, '');
+  if (digits.indexOf('+972') === 0) digits = '0' + digits.slice(4);
+  else if (digits.indexOf('972') === 0 && digits.length === 12) digits = '0' + digits.slice(3);
+  digits = digits.replace(/\D/g, '');
+  if (/^05\d{8}$/.test(digits) || /^0[2-9]\d{7}$/.test(digits) || /^07\d{8}$/.test(digits)) return digits;
+  return null;
+}
+
+function cleanName_(raw) {
+  var name = String(raw || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim();
+  if (name.length < 2 || name.length > 60) return null;
+  return name;
+}
+
+/* ---------- גישה ליומן ---------- */
+
+function calendar_() {
+  return CONFIG.CALENDAR_ID ? CalendarApp.getCalendarById(CONFIG.CALENDAR_ID) : CalendarApp.getDefaultCalendar();
+}
+
+function isTransparent_(ev) {
+  try {
+    if (typeof ev.getTransparency === 'function') {
+      return String(ev.getTransparency()) === String(CalendarApp.EventTransparency.TRANSPARENT);
+    }
+  } catch (e) {}
+  return false;
+}
+
+function isDeclined_(ev) {
+  try {
+    return String(ev.getMyStatus()) === String(CalendarApp.GuestStatus.NO);
+  } catch (e) { return false; }
+}
+
+/** קורא אירועים ומפריד ל"פנוי" ולתפוס. */
+function readCalendar_(fromMs, toMs) {
+  var from = new Date(fromMs), to = new Date(toMs);
+  var free = [], busy = [], freeEvents = [];
+  var events = calendar_().getEvents(from, to);
+  events.forEach(function (ev) {
+    var iv = { start: ev.getStartTime().getTime(), end: ev.getEndTime().getTime() };
+    if (isFreeTitle_(ev.getTitle())) {
+      if (!ev.isAllDayEvent()) { free.push(iv); freeEvents.push({ iv: iv, ev: ev }); }
+      return;
+    }
+    if (isDeclined_(ev) || isTransparent_(ev)) return;
+    busy.push(iv);
+  });
+  CONFIG.EXTRA_BLOCKING_CALENDARS.forEach(function (id) {
+    var cal = CalendarApp.getCalendarById(id);
+    if (!cal) return;
+    cal.getEvents(from, to).forEach(function (ev) {
+      if (isDeclined_(ev) || isTransparent_(ev)) return;
+      busy.push({ start: ev.getStartTime().getTime(), end: ev.getEndTime().getTime() });
+    });
+  });
+  return { free: free, busy: busy, freeEvents: freeEvents };
+}
+
+/* ---------- נקודות קצה ---------- */
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  try {
+    var now = Date.now();
+    var data = readCalendar_(now, now + CONFIG.DAYS_AHEAD * 86400000);
+    var slots = computeSlots_(data.free, data.busy, now);
+    return json_({ ok: true, timeZone: CONFIG.TIME_ZONE, slotMinutes: CONFIG.SLOT_MINUTES,
+      slots: slots.map(function (s) { return { start: new Date(s.start).toISOString(), end: new Date(s.end).toISOString() }; }) });
+  } catch (err) {
+    return json_({ ok: false, error: 'server' });
+  }
+}
+
+function doPost(e) {
+  var body;
+  try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return json_({ ok: false, error: 'bad_request' }); }
+  if (body.website) return json_({ ok: false, error: 'bad_request' }); // שדה מלכודת לבוטים
+  var name = cleanName_(body.name);
+  var phone = normalizePhone_(body.phone);
+  var start = Date.parse(body.start);
+  if (!name) return json_({ ok: false, error: 'name' });
+  if (!phone) return json_({ ok: false, error: 'phone' });
+  if (!isFinite(start)) return json_({ ok: false, error: 'bad_request' });
+
+  var cache = CacheService.getScriptCache();
+  var key = 'p' + phone;
+  var count = Number(cache.get(key) || 0);
+  if (count >= CONFIG.MAX_BOOKINGS_PER_PHONE_PER_DAY) return json_({ ok: false, error: 'limit' });
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return json_({ ok: false, error: 'busy' });
+  try {
+    var now = Date.now();
+    var slotMs = CONFIG.SLOT_MINUTES * 60000;
+    // בודקים שוב את היומן רגע לפני השמירה
+    var data = readCalendar_(start - 86400000, start + 86400000);
+    var slots = computeSlots_(data.free, data.busy, now);
+    var ok = slots.some(function (s) { return s.start === start; });
+    if (!ok) return json_({ ok: false, error: 'taken' });
+
+    var end = start + slotMs;
+    var description = 'טלפון: ' + phone + '\nנקבע דרך האתר';
+    // אם יש אירוע "פנוי" בדיוק בגודל התור (ולא חוזר), משנים אותו – כמו במערכת הקודמת.
+    var exact = data.freeEvents.filter(function (f) {
+      return f.iv.start === start && f.iv.end === end && !f.ev.isRecurringEvent();
+    })[0];
+    if (exact) {
+      exact.ev.setTitle(name);
+      exact.ev.setDescription(description);
+    } else {
+      calendar_().createEvent(name, new Date(start), new Date(end), { description: description });
+    }
+    cache.put(key, String(count + 1), 86400);
+    return json_({ ok: true, start: new Date(start).toISOString(), end: new Date(end).toISOString() });
+  } catch (err) {
+    return json_({ ok: false, error: 'server' });
+  } finally {
+    lock.releaseLock();
+  }
+}

@@ -1,2 +1,2 @@
-// כתובת דף הזמנת הפגישות של יומן גוגל. מדביקים כאן את הקישור שמתחיל ב-https://calendar.google.com/calendar/appointments/schedules/
-window.IDAN_BOOKING_URL = '';
+// כתובת מערכת התורים (Google Apps Script) של עידן הבריאות. מתחילה ב-https://script.google.com/macros/s/
+window.IDAN_BOOKING_API = '';
