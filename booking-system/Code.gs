@@ -6,21 +6,28 @@
  * - כל אירוע אחר באותו זמן סוגר אותו. מחיקה או הזזה של האירוע פותחת שוב.
  * - זמן בלי "פנוי" סגור.
  * - תור שנקבע נכנס ליומן עם שם המטופל, ובתיאור: "טלפון: ..." ו"נקבע דרך האתר".
+ * - כל תור מקבל קוד אישי ארוך. רק מי שמחזיק בקישור עם הקוד יכול לשנות או לבטל.
+ *   מספר טלפון לבדו לא מספיק.
+ * - תור שבוטל חוזר להיות "פנוי", ובתיאור שלו נכתב של מי היה התור ומתי בוטל.
+ *   תור שהועבר: האירוע החדש מציין מאיפה הועבר, והישן חוזר להיות "פנוי" עם הערה.
  *
  * הקוד רץ בחשבון גוגל של מי שמפרסם אותו (idanhealth@gmail.com), ולכן אין בו
  * סיסמאות או מפתחות. האתר רואה רק את השעות הפנויות, לא את שמות האירועים.
  */
 
 var CONFIG = {
-  FREE_TITLE: 'פנוי',          // שם האירוע שפותח זמן
-  SLOT_MINUTES: 40,            // אורך טיפול
-  DAYS_AHEAD: 30,              // כמה ימים קדימה מוצגים באתר
-  MIN_NOTICE_MINUTES: 120,     // כמה זמן מראש לפחות אפשר לקבוע
+  FREE_TITLE: 'פנוי',            // שם האירוע שפותח זמן
+  SLOT_MINUTES: 40,              // אורך טיפול
+  DAYS_AHEAD: 30,                // כמה ימים קדימה מוצגים באתר
+  MIN_NOTICE_MINUTES: 120,       // כמה זמן מראש לפחות אפשר לקבוע
+  CHANGE_LIMIT_MINUTES: 120,     // עד כמה זמן לפני הטיפול מטופל יכול לשנות או לבטל (שעתיים)
   TIME_ZONE: 'Asia/Jerusalem',
-  CALENDAR_ID: '',             // ריק = היומן הראשי של החשבון שמפרסם את הקוד
-  EXTRA_BLOCKING_CALENDARS: [],// יומנים נוספים שאירועים בהם יסגרו שעות (אופציונלי)
+  CALENDAR_ID: '',               // ריק = היומן הראשי של החשבון שמפרסם את הקוד
+  EXTRA_BLOCKING_CALENDARS: [],  // יומנים נוספים שאירועים בהם יסגרו שעות (אופציונלי)
   MAX_BOOKINGS_PER_PHONE_PER_DAY: 3
 };
+
+var TAG_HASH = 'idanBookingHash';
 
 /* ---------- לוגיקה טהורה (נבדקת גם מחוץ לגוגל) ---------- */
 
@@ -90,6 +97,29 @@ function cleanName_(raw) {
   return name;
 }
 
+function validToken_(token) {
+  return typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
+}
+
+function canChange_(startMs, nowMs) {
+  return startMs - nowMs >= CONFIG.CHANGE_LIMIT_MINUTES * 60000;
+}
+
+/* ---------- כלים ---------- */
+
+function newToken_() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
+}
+
+function hashToken_(token) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token, Utilities.Charset.UTF_8);
+  return bytes.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+}
+
+function formatLocal_(ms) {
+  return Utilities.formatDate(new Date(ms), CONFIG.TIME_ZONE, 'dd.MM.yyyy HH:mm');
+}
+
 /* ---------- גישה ליומן ---------- */
 
 function calendar_() {
@@ -111,17 +141,17 @@ function isDeclined_(ev) {
   } catch (e) { return false; }
 }
 
-/** קורא אירועים ומפריד ל"פנוי" ולתפוס. */
-function readCalendar_(fromMs, toMs) {
+/** קורא אירועים ומפריד ל"פנוי" ולתפוס. ignoreId: אירוע שלא נחשב תפוס (בהעברה). */
+function readCalendar_(fromMs, toMs, ignoreId) {
   var from = new Date(fromMs), to = new Date(toMs);
   var free = [], busy = [], freeEvents = [];
-  var events = calendar_().getEvents(from, to);
-  events.forEach(function (ev) {
+  calendar_().getEvents(from, to).forEach(function (ev) {
     var iv = { start: ev.getStartTime().getTime(), end: ev.getEndTime().getTime() };
     if (isFreeTitle_(ev.getTitle())) {
       if (!ev.isAllDayEvent()) { free.push(iv); freeEvents.push({ iv: iv, ev: ev }); }
       return;
     }
+    if (ignoreId && ev.getId() === ignoreId) return;
     if (isDeclined_(ev) || isTransparent_(ev)) return;
     busy.push(iv);
   });
@@ -136,19 +166,92 @@ function readCalendar_(fromMs, toMs) {
   return { free: free, busy: busy, freeEvents: freeEvents };
 }
 
+/* ---------- רישום הקודים (רק גיבוב של הקוד נשמר, לא הקוד עצמו) ---------- */
+
+function store_() { return PropertiesService.getScriptProperties(); }
+
+function saveBooking_(hash, eventId, startMs) {
+  store_().setProperty('b_' + hash, JSON.stringify({ id: eventId, start: startMs }));
+}
+
+function forgetBooking_(hash) { store_().deleteProperty('b_' + hash); }
+
+function pruneOld_(nowMs) {
+  var props = store_().getProperties();
+  Object.keys(props).forEach(function (k) {
+    if (k.indexOf('b_') !== 0) return;
+    try {
+      var v = JSON.parse(props[k]);
+      if (v.start < nowMs - 86400000) store_().deleteProperty(k);
+    } catch (e) { store_().deleteProperty(k); }
+  });
+}
+
+/** מוצא את האירוע של קוד. מחזיר null בכל מקרה של כישלון, כדי לא לחשוף כלום. */
+function findBooking_(token) {
+  if (!validToken_(token)) return null;
+  var hash = hashToken_(token);
+  var raw = store_().getProperty('b_' + hash);
+  if (!raw) return null;
+  var rec;
+  try { rec = JSON.parse(raw); } catch (e) { return null; }
+  var ev = null;
+  try { ev = calendar_().getEventById(rec.id); } catch (e) {}
+  if (!ev) return null;
+  var tag = null;
+  try { tag = ev.getTag(TAG_HASH); } catch (e) {}
+  if (tag !== hash || isFreeTitle_(ev.getTitle())) return null;
+  return { ev: ev, hash: hash };
+}
+
+/** הופך אירוע תור בחזרה ל"פנוי", עם הערה למטפל. בלי מספר טלפון, כדי שלא תצא תזכורת. */
+function releaseToFree_(ev, note) {
+  ev.setTitle(CONFIG.FREE_TITLE);
+  ev.setDescription(note);
+  try { ev.deleteTag(TAG_HASH); } catch (e) {}
+}
+
+/** שם תור בזמן נתון: משנה אירוע "פנוי" מדויק, או יוצר אירוע חדש בתוך בלוק פנוי. */
+function placeBooking_(data, start, end, name, description, hash) {
+  var exact = data.freeEvents.filter(function (f) {
+    return f.iv.start === start && f.iv.end === end && !f.ev.isRecurringEvent();
+  })[0];
+  var ev;
+  if (exact) {
+    ev = exact.ev;
+    ev.setTitle(name);
+    ev.setDescription(description);
+  } else {
+    ev = calendar_().createEvent(name, new Date(start), new Date(end), { description: description });
+  }
+  ev.setTag(TAG_HASH, hash);
+  return ev;
+}
+
 /* ---------- נקודות קצה ---------- */
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+function iso_(ms) { return new Date(ms).toISOString(); }
+
 function doGet(e) {
   try {
+    var p = (e && e.parameter) || {};
     var now = Date.now();
+    if (p.action === 'mine') {
+      var found = findBooking_(p.token);
+      if (!found) return json_({ ok: false, error: 'not_found' });
+      var s = found.ev.getStartTime().getTime(), en = found.ev.getEndTime().getTime();
+      return json_({ ok: true, start: iso_(s), end: iso_(en), canChange: canChange_(s, now),
+        changeLimitMinutes: CONFIG.CHANGE_LIMIT_MINUTES });
+    }
     var data = readCalendar_(now, now + CONFIG.DAYS_AHEAD * 86400000);
     var slots = computeSlots_(data.free, data.busy, now);
     return json_({ ok: true, timeZone: CONFIG.TIME_ZONE, slotMinutes: CONFIG.SLOT_MINUTES,
-      slots: slots.map(function (s) { return { start: new Date(s.start).toISOString(), end: new Date(s.end).toISOString() }; }) });
+      changeLimitMinutes: CONFIG.CHANGE_LIMIT_MINUTES,
+      slots: slots.map(function (s) { return { start: iso_(s.start), end: iso_(s.end) }; }) });
   } catch (err) {
     return json_({ ok: false, error: 'server' });
   }
@@ -158,6 +261,24 @@ function doPost(e) {
   var body;
   try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (x) { return json_({ ok: false, error: 'bad_request' }); }
   if (body.website) return json_({ ok: false, error: 'bad_request' }); // שדה מלכודת לבוטים
+  var action = body.action || 'book';
+  if ((action === 'cancel' || action === 'move') && !validToken_(body.token)) return json_({ ok: false, error: 'not_found' });
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return json_({ ok: false, error: 'busy' });
+  try {
+    if (action === 'book') return book_(body);
+    if (action === 'cancel') return cancel_(body);
+    if (action === 'move') return move_(body);
+    return json_({ ok: false, error: 'bad_request' });
+  } catch (err) {
+    return json_({ ok: false, error: 'server' });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function book_(body) {
   var name = cleanName_(body.name);
   var phone = normalizePhone_(body.phone);
   var start = Date.parse(body.start);
@@ -170,34 +291,57 @@ function doPost(e) {
   var count = Number(cache.get(key) || 0);
   if (count >= CONFIG.MAX_BOOKINGS_PER_PHONE_PER_DAY) return json_({ ok: false, error: 'limit' });
 
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) return json_({ ok: false, error: 'busy' });
-  try {
-    var now = Date.now();
-    var slotMs = CONFIG.SLOT_MINUTES * 60000;
-    // בודקים שוב את היומן רגע לפני השמירה
-    var data = readCalendar_(start - 86400000, start + 86400000);
-    var slots = computeSlots_(data.free, data.busy, now);
-    var ok = slots.some(function (s) { return s.start === start; });
-    if (!ok) return json_({ ok: false, error: 'taken' });
+  var now = Date.now();
+  var end = start + CONFIG.SLOT_MINUTES * 60000;
+  // בודקים שוב את היומן רגע לפני השמירה
+  var data = readCalendar_(start - 86400000, start + 86400000);
+  var slots = computeSlots_(data.free, data.busy, now);
+  if (!slots.some(function (s) { return s.start === start; })) return json_({ ok: false, error: 'taken' });
 
-    var end = start + slotMs;
-    var description = 'טלפון: ' + phone + '\nנקבע דרך האתר';
-    // אם יש אירוע "פנוי" בדיוק בגודל התור (ולא חוזר), משנים אותו – כמו במערכת הקודמת.
-    var exact = data.freeEvents.filter(function (f) {
-      return f.iv.start === start && f.iv.end === end && !f.ev.isRecurringEvent();
-    })[0];
-    if (exact) {
-      exact.ev.setTitle(name);
-      exact.ev.setDescription(description);
-    } else {
-      calendar_().createEvent(name, new Date(start), new Date(end), { description: description });
-    }
-    cache.put(key, String(count + 1), 86400);
-    return json_({ ok: true, start: new Date(start).toISOString(), end: new Date(end).toISOString() });
-  } catch (err) {
-    return json_({ ok: false, error: 'server' });
-  } finally {
-    lock.releaseLock();
-  }
+  var token = newToken_();
+  var hash = hashToken_(token);
+  var ev = placeBooking_(data, start, end, name, 'טלפון: ' + phone + '\nנקבע דרך האתר', hash);
+  saveBooking_(hash, ev.getId(), start);
+  cache.put(key, String(count + 1), 86400);
+  try { pruneOld_(now); } catch (e) {}
+  return json_({ ok: true, start: iso_(start), end: iso_(end), token: token, changeLimitMinutes: CONFIG.CHANGE_LIMIT_MINUTES });
+}
+
+function cancel_(body) {
+  var found = findBooking_(body.token);
+  if (!found) return json_({ ok: false, error: 'not_found' });
+  var ev = found.ev, now = Date.now();
+  var start = ev.getStartTime().getTime();
+  if (!canChange_(start, now)) return json_({ ok: false, error: 'too_late', changeLimitMinutes: CONFIG.CHANGE_LIMIT_MINUTES });
+  var name = String(ev.getTitle() || '').trim();
+  releaseToFree_(ev, 'בוטל דרך האתר: התור של ' + name + ', ביטול ב-' + formatLocal_(now));
+  forgetBooking_(found.hash);
+  return json_({ ok: true });
+}
+
+function move_(body) {
+  var found = findBooking_(body.token);
+  if (!found) return json_({ ok: false, error: 'not_found' });
+  var oldEv = found.ev, now = Date.now();
+  var oldStart = oldEv.getStartTime().getTime();
+  if (!canChange_(oldStart, now)) return json_({ ok: false, error: 'too_late', changeLimitMinutes: CONFIG.CHANGE_LIMIT_MINUTES });
+  var start = Date.parse(body.start);
+  if (!isFinite(start)) return json_({ ok: false, error: 'bad_request' });
+  if (start === oldStart) return json_({ ok: true, start: iso_(start), end: iso_(oldEv.getEndTime().getTime()) });
+  var end = start + CONFIG.SLOT_MINUTES * 60000;
+
+  // התור הנוכחי לא נחשב תפוס, כדי שאפשר יהיה לעבור גם לשעה צמודה
+  var data = readCalendar_(start - 86400000, start + 86400000, oldEv.getId());
+  var slots = computeSlots_(data.free, data.busy, now);
+  if (!slots.some(function (s) { return s.start === start; })) return json_({ ok: false, error: 'taken' });
+
+  var name = String(oldEv.getTitle() || '').trim();
+  var phoneLine = (String(oldEv.getDescription() || '').match(/^טלפון:.*$/m) || [''])[0];
+  var description = (phoneLine ? phoneLine + '\n' : '') + 'נקבע דרך האתר\nהועבר דרך האתר מ-' + formatLocal_(oldStart);
+
+  // קודם קובעים את החדש. רק אם הצליח, משחררים את הישן – כך תור לא הולך לאיבוד.
+  var newEv = placeBooking_(data, start, end, name, description, found.hash);
+  saveBooking_(found.hash, newEv.getId(), start);
+  releaseToFree_(oldEv, 'התור של ' + name + ' הועבר דרך האתר ל-' + formatLocal_(start));
+  return json_({ ok: true, start: iso_(start), end: iso_(end) });
 }
