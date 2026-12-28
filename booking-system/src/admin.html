@@ -13,7 +13,7 @@ header{position:sticky;top:0;z-index:5;background:var(--forest);color:#fff;paddi
 header h1{margin:0;font-size:18px}
 .layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;max-width:1100px;margin:0 auto;padding:16px}
 /* ימים – מימין */
-.days{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;align-self:start;position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto}
+.days{overflow-x:hidden;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;align-self:start;position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto}
 .days h2{font-size:15px;margin:2px 4px 8px;color:var(--forest)}
 .dnav{display:flex;gap:6px;margin-bottom:8px}
 .dnav button{flex:1;font:inherit;font-size:13px;border:1px solid var(--line);background:var(--cream);color:var(--forest);border-radius:10px;min-height:36px;cursor:pointer}
@@ -35,6 +35,8 @@ header h1{margin:0;font-size:18px}
 .rangebar label{font-size:14px;color:var(--forest);font-weight:bold}
 .rangebar select{font:inherit;font-size:16px;border:1px solid #c9d3c9;border-radius:10px;padding:6px 8px;background:#fff;direction:ltr}
 .rangebar .sp{flex:1}
+.rangebar .rl{font-size:14px;color:var(--forest);font-weight:bold}
+.rp{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 button.b,a.b{font:inherit;font-size:14px;border:0;border-radius:22px;padding:8px 14px;min-height:40px;cursor:pointer;background:var(--forest);color:#fff;text-decoration:none;display:inline-flex;align-items:center}
 button.o{background:#fff;color:var(--forest);border:1px solid var(--forest)}
 button.r{background:var(--red)}
@@ -85,6 +87,10 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
 @media (max-width:640px){
   .layout{grid-template-columns:118px minmax(0,1fr);gap:10px;padding:10px}
   .days{padding:6px;top:56px}
+  .dnav{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .dnav #todayDays{grid-column:1 / -1;grid-row:1}
+  .dnav button{font-size:12px;min-height:34px;padding:0 2px}
+  .rangebar{gap:6px;padding:8px}
   .day{padding:6px;flex-direction:column;align-items:flex-start}
   .day .bd{align-items:flex-start}
   .tiles{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
@@ -102,7 +108,7 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
 <div class="layout">
   <aside class="days" aria-label="ימים">
     <h2>ימים</h2>
-    <div class="dnav"><button type="button" id="prevDays">› קודם</button><button type="button" id="todayDays">היום</button><button type="button" id="nextDays">הבא ‹</button></div>
+    <div class="dnav"><button type="button" id="prevDays" aria-label="שבועיים קודמים">› קודם</button><button type="button" id="todayDays">היום</button><button type="button" id="nextDays" aria-label="שבועיים הבאים">הבא ‹</button></div>
     <div id="dayList"></div>
   </aside>
   <main class="hours">
@@ -110,8 +116,9 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
     <p class="dtitle" id="dtitle"></p>
     <p class="summary" id="summary" aria-live="polite"></p>
     <div class="rangebar">
-      <label for="rFrom">שעות העבודה ביום הזה: מ-</label><select id="rFrom"></select>
-      <label for="rTo">עד</label><select id="rTo"></select>
+      <span class="rl">שעות העבודה ביום הזה:</span>
+      <span class="rp"><label for="rFrom">מ-</label><select id="rFrom"></select></span>
+      <span class="rp"><label for="rTo">עד</label><select id="rTo"></select></span>
       <span class="sp"></span>
       <button type="button" class="b o" id="openAll">לפתוח הכול</button>
       <button type="button" class="b o" id="closeAll">לסגור הכול</button>
