@@ -67,3 +67,5 @@ h1,h2,h3,h4,h5,h6,.brand strong,.pill,.main-nav a {font-family:'Varela Round',Ar
 .bk-picker .bk-time{min-width:0;width:100%;border-radius:14px;padding:10px 6px}
 @media(max-width:580px){.bk-picker{grid-template-columns:42% 1fr;gap:10px}.bk-col{padding:10px}.bk-picker .bk-days{max-height:360px}.bk-picker .bk-day{font-size:.92rem;padding:9px 4px}.bk-picker .bk-times{grid-template-columns:1fr 1fr;gap:8px}.bk-picker .bk-time{font-size:.95rem;padding:9px 4px}.bk-col-title{font-size:.95rem}}
 .bk-picker[hidden]{display:none}
+
+.bk-gender{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 22px}.bk-gender legend{font-weight:bold;color:var(--forest);padding:0;margin-bottom:4px}.bk-form .bk-gender label{font-weight:normal;display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}.bk-form .bk-gender input{width:20px;height:20px;padding:0;margin:0;accent-color:var(--forest)}

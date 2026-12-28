@@ -134,6 +134,7 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
     <details class="tool">
       <summary>הוספת תור ידנית</summary>
       <label for="addName">שם המטופל</label><input id="addName" autocomplete="off" maxlength="60">
+      <label for="addGender">מטופל או מטופלת</label><select id="addGender"><option value="">בחירה</option><option value="m">מטופל</option><option value="f">מטופלת</option></select>
       <label for="addPhone">טלפון</label><input id="addPhone" type="tel" inputmode="tel" dir="ltr" maxlength="20">
       <label for="addTime">שעה</label><select id="addTime"></select>
       <div class="acts"><button type="button" class="b" id="addGo">הוספה</button></div>
@@ -624,10 +625,11 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
   $('addGo').addEventListener('click', function () {
     var n = $('addName').value.trim(), m = $('addMsg');
     if (n.length < 2) { m.className = 'msg err'; m.textContent = errors.name; return; }
+    if (!$('addGender').value) { m.className = 'msg err'; m.textContent = 'נא לבחור מטופל או מטופלת.'; $('addGender').focus(); return; }
     function go(force) {
       m.className = 'msg'; m.textContent = '...';
-      call('adminAdd', n, $('addPhone').value.trim(), current, $('addTime').value, !!force).then(function (r) {
-        if (r.ok) { m.className = 'msg ok'; m.textContent = 'התור נוסף.'; $('addName').value = ''; $('addPhone').value = ''; load(); refreshSum(current); return; }
+      call('adminAdd', n, $('addPhone').value.trim(), current, $('addTime').value, !!force, $('addGender').value).then(function (r) {
+        if (r.ok) { m.className = 'msg ok'; m.textContent = 'התור נוסף.'; $('addName').value = ''; $('addGender').value = ''; $('addPhone').value = ''; load(); refreshSum(current); return; }
         if (r.error === 'overlap') { askForce(m, 'בזמן הזה כבר יש אירוע ביומן. להוסיף בכל זאת?', function () { go(true); }); return; }
         m.className = 'msg err'; m.textContent = errText(r);
       }).catch(function (e) { m.className = 'msg err'; m.textContent = errText(e); });

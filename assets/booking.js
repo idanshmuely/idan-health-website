@@ -175,11 +175,13 @@
   $('booking-form').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var name = $('bk-name').value.trim(), phone = $('bk-phone').value.trim();
+    var picked = document.querySelector('#bk-gender input:checked');
     var err = $('bk-err'); err.textContent = '';
     if (name.length < 2) { err.textContent = errors.name; return; }
+    if (!picked) { err.textContent = 'נא לבחור מטופל או מטופלת.'; document.querySelector('#bk-gender input').focus(); return; }
     if (phone.replace(/\D/g, '').length < 9) { err.textContent = errors.phone; return; }
     var btn = $('bk-submit'); btn.disabled = true; btn.textContent = 'קובע...';
-    server.post({ action: 'book', name: name, phone: phone, start: state.slot.iso, website: $('bk-website').value }).then(function (res) {
+    server.post({ action: 'book', name: name, gender: picked.value, phone: phone, start: state.slot.iso, website: $('bk-website').value }).then(function (res) {
       btn.disabled = false; btn.textContent = 'קביעת התור';
       if (res.ok) { rememberToken(res.token, Date.parse(res.start)); showDone(res.token, Date.parse(res.start), 'התור נקבע'); return; }
       err.textContent = errors[res.error] || 'משהו השתבש. אפשר לנסות שוב או לשלוח הודעה בוואטסאפ.';

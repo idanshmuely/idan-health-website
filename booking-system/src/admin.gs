@@ -275,7 +275,7 @@ function adminRemoveBlock(id, startMs) {
 }
 
 /** הוספת תור ידנית. force=true כדי לקבוע גם על זמן תפוס. */
-function adminAdd(name, phone, dateKey, time, force) {
+function adminAdd(name, phone, dateKey, time, force, gender) {
   requireOwner_();
   var n = cleanName_(name);
   if (!n) return { ok: false, error: 'name' };
@@ -286,7 +286,7 @@ function adminAdd(name, phone, dateKey, time, force) {
     if (!force && overlapsBusy_(s, e, null)) return { ok: false, error: 'overlap' };
     var data = readCalendar_(s - 86400000, e + 86400000);
     var exact = data.freeEvents.filter(function (f) { return f.iv.start === s && f.iv.end === e && !f.ev.isRecurringEvent(); })[0];
-    var desc = p ? 'טלפון: ' + p : '';
+    var desc = [p ? 'טלפון: ' + p : '', genderLine_(gender)].filter(String).join('\n');
     if (exact) { exact.ev.setTitle(n); exact.ev.setDescription(desc); }
     else calendar_().createEvent(n, new Date(s), new Date(e), desc ? { description: desc } : {});
     return { ok: true };

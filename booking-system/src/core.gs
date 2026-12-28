@@ -99,6 +99,9 @@ function cleanName_(raw) {
   return name;
 }
 
+/** 'f' או 'm' מהטופס הופך לשורה בתיאור האירוע. ערך אחר או חסר: בלי שורה. */
+function genderLine_(g) { return g === 'f' ? 'מטופלת' : g === 'm' ? 'מטופל' : ''; }
+
 function validToken_(token) {
   return typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
 }
@@ -305,7 +308,7 @@ function book_(body) {
 
   var token = newToken_();
   var hash = hashToken_(token);
-  var ev = placeBooking_(data, start, end, name, 'טלפון: ' + phone + '\nנקבע דרך האתר', hash);
+  var ev = placeBooking_(data, start, end, name, 'טלפון: ' + phone + (genderLine_(body.gender) ? '\n' + genderLine_(body.gender) : '') + '\nנקבע דרך האתר', hash);
   saveBooking_(hash, ev.getId(), start);
   cache.put(key, String(count + 1), 86400);
   try { pruneOld_(now); } catch (e) {}
@@ -342,7 +345,8 @@ function move_(body) {
 
   var name = String(oldEv.getTitle() || '').trim();
   var phoneLine = (String(oldEv.getDescription() || '').match(/^טלפון:.*$/m) || [''])[0];
-  var description = (phoneLine ? phoneLine + '\n' : '') + 'נקבע דרך האתר\nהועבר דרך האתר מ-' + formatLocal_(oldStart);
+  var genderLine = (String(oldEv.getDescription() || '').match(/^(?:מטופלת|מטופל)$/m) || [''])[0];
+  var description = (phoneLine ? phoneLine + '\n' : '') + (genderLine ? genderLine + '\n' : '') + 'נקבע דרך האתר\nהועבר דרך האתר מ-' + formatLocal_(oldStart);
 
   // קודם קובעים את החדש. רק אם הצליח, משחררים את הישן – כך תור לא הולך לאיבוד.
   var newEv = placeBooking_(data, start, end, name, description, found.hash);
