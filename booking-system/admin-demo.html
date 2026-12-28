@@ -355,7 +355,7 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
   /* ---------- יום אחד: קוביות השעות (משמאל) ---------- */
   function load() {
     $('dtitle').textContent = dayFmt.format(noonOf(current));
-    $('tiles').classList.add('loading');
+    if (!dayData || dayData.dateKey !== current) $('tiles').classList.add('loading');
     return call('adminDay', current).then(function (d) {
       $('tiles').classList.remove('loading');
       if (!d || !d.ok) { $('summary').textContent = errText(d); return; }
