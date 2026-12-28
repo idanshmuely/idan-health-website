@@ -101,7 +101,8 @@ function itemOf_(ev) {
   return {
     id: ev.getId(), start: s, end: e, kind: kind, allDay: ev.isAllDayEvent(),
     title: String(ev.getTitle() || '').trim(), phone: kind === 'appointment' ? phoneOf_(ev) : '',
-    recurring: ev.isRecurringEvent(), fromSite: !!tag
+    recurring: ev.isRecurringEvent(), fromSite: !!tag,
+    busy: kind !== 'free' && !isDeclined_(ev) && !isTransparent_(ev)
   };
 }
 
@@ -115,7 +116,126 @@ function adminDay(dateKey) {
   var open = computeSlots_(data.free, data.busy, Date.now(), { minNoticeMinutes: 0 })
     .filter(function (s) { return s.start >= r.start && s.start < r.end; })
     .map(function (s) { return s.start; });
-  return { ok: true, dateKey: dateKey, items: items, open: open, slotMinutes: CONFIG.SLOT_MINUTES };
+  return { ok: true, dateKey: dateKey, items: items, open: open, slotMinutes: CONFIG.SLOT_MINUTES, range: rangeOf_(dateKey), now: Date.now() };
+}
+
+/* ---------- טווח השעות של כל יום, וקוביות של 40 דקות ---------- */
+
+var RANGE_DEFAULT = { from: '09:00', to: '19:00' };
+
+function rangeOf_(dateKey) {
+  var p = store_();
+  var own = p.getProperty('range_' + dateKey);
+  var r = null;
+  try { r = JSON.parse(own || p.getProperty('range_default') || 'null'); } catch (e) { r = null; }
+  if (!r || !/^\d{2}:\d{2}$/.test(r.from) || !/^\d{2}:\d{2}$/.test(r.to) || r.to <= r.from) r = RANGE_DEFAULT;
+  return { from: r.from, to: r.to, saved: !!own };
+}
+
+/** שומר את טווח השעות של יום (וזוכר אותו כברירת מחדל לימים חדשים). */
+function adminSetRange(dateKey, from, to) {
+  requireOwner_();
+  dayRange_(dateKey);
+  if (!/^\d{2}:\d{2}$/.test(String(from)) || !/^\d{2}:\d{2}$/.test(String(to)) || to <= from) return { ok: false, error: 'short' };
+  var p = store_(), v = JSON.stringify({ from: from, to: to });
+  p.setProperty('range_' + dateKey, v);
+  p.setProperty('range_default', v);
+  var old = Utilities.formatDate(new Date(Date.now() - 3 * 86400000), CONFIG.TIME_ZONE, 'yyyy-MM-dd');
+  Object.keys(p.getProperties()).forEach(function (k) {
+    if (/^range_\d{4}-\d{2}-\d{2}$/.test(k) && k.slice(6) < old) p.deleteProperty(k);
+  });
+  return { ok: true, range: rangeOf_(dateKey) };
+}
+
+/** סיכום לכמה ימים: כמה תורים יש וכמה שעות פתוחות להזמנה. */
+function adminDays(fromKey, count) {
+  requireOwner_();
+  var n = Math.max(1, Math.min(31, Number(count) || 14));
+  var first = dayRange_(fromKey).start;
+  var lastKey = Utilities.formatDate(new Date(first + (n - 1) * 86400000 + 12 * 3600000), CONFIG.TIME_ZONE, 'yyyy-MM-dd');
+  var end = dayRange_(lastKey).end;
+  var keyOf = function (ms) { return Utilities.formatDate(new Date(ms), CONFIG.TIME_ZONE, 'yyyy-MM-dd'); };
+  var out = {}, order = [];
+  for (var i = 0; i < n; i++) {
+    var k = keyOf(first + i * 86400000 + 12 * 3600000);
+    if (!out[k]) { out[k] = { dateKey: k, appts: 0, open: 0 }; order.push(k); }
+  }
+  calendar_().getEvents(new Date(first), new Date(end)).forEach(function (ev) {
+    if (ev.isAllDayEvent() || kindOf_(ev) !== 'appointment') return;
+    var k = keyOf(ev.getStartTime().getTime());
+    if (out[k]) out[k].appts++;
+  });
+  var data = readCalendar_(first - 86400000, end + 86400000);
+  computeSlots_(data.free, data.busy, Date.now(), { minNoticeMinutes: 0 }).forEach(function (sl) {
+    var k = keyOf(sl.start);
+    if (out[k]) out[k].open++;
+  });
+  return { ok: true, days: order.map(function (k) { return out[k]; }) };
+}
+
+/** מוריד את [s,e] מתוך אירוע (פנוי או סגור): מקצר, מפצל או מוחק אותו. */
+function cutOut_(ev, s, e) {
+  var a = ev.getStartTime().getTime(), b = ev.getEndTime().getTime();
+  if (s <= a && e >= b) { ev.deleteEvent(); return; }
+  if (s > a && e < b) {
+    ev.setTime(new Date(a), new Date(s));
+    var d = String(ev.getDescription() || '');
+    calendar_().createEvent(ev.getTitle(), new Date(e), new Date(b), d ? { description: d } : {});
+    return;
+  }
+  if (s > a) ev.setTime(new Date(a), new Date(s));
+  else ev.setTime(new Date(e), new Date(b));
+}
+
+/** פותח או סוגר קובייה אחת של 40 דקות. */
+function toggleSlot_(dateKey, hhmm, makeOpen) {
+  var s = localMs_(dateKey, hhmm), e = s + CONFIG.SLOT_MINUTES * 60000;
+  if (e <= Date.now()) return { ok: false, error: 'past' };
+  var list = calendar_().getEvents(new Date(s - 60000), new Date(e + 60000)).filter(function (ev) { return !ev.isAllDayEvent(); });
+  var t0 = function (ev) { return ev.getStartTime().getTime(); }, t1 = function (ev) { return ev.getEndTime().getTime(); };
+  var over = function (ev) { return t0(ev) < e && t1(ev) > s; };
+  var kinds = list.map(kindOf_);
+  var taken = list.filter(function (ev, i) {
+    return over(ev) && (kinds[i] === 'appointment' || (kinds[i] === 'other' && !isDeclined_(ev) && !isTransparent_(ev)));
+  });
+  var frees = list.filter(function (ev, i) { return kinds[i] === 'free'; });
+  if (makeOpen) {
+    if (taken.length) return { ok: false, error: 'taken' };
+    var closed = list.filter(function (ev, i) { return kinds[i] === 'closed' && over(ev); });
+    if (closed.some(function (ev) { return ev.isRecurringEvent(); })) return { ok: false, error: 'recurring' };
+    closed.forEach(function (ev) { cutOut_(ev, s, e); });
+    var covered = mergeIntervals_(frees.map(function (ev) { return { start: t0(ev), end: t1(ev) }; }))
+      .some(function (b) { return b.start <= s && b.end >= e; });
+    if (covered) return { ok: true };
+    var touch = frees.filter(function (ev) { return !ev.isRecurringEvent() && t0(ev) <= e && t1(ev) >= s; });
+    if (!touch.length) { calendar_().createEvent(CONFIG.FREE_TITLE, new Date(s), new Date(e)); return { ok: true }; }
+    var a = s, b = e;
+    touch.forEach(function (ev) { a = Math.min(a, t0(ev)); b = Math.max(b, t1(ev)); });
+    touch[0].setTime(new Date(a), new Date(b));
+    for (var i = 1; i < touch.length; i++) touch[i].deleteEvent();
+    return { ok: true };
+  }
+  if (taken.some(function (ev) { return kindOf_(ev) === 'appointment'; })) return { ok: false, error: 'taken' };
+  var recurring = false;
+  frees.filter(over).forEach(function (ev) {
+    if (ev.isRecurringEvent()) recurring = true; else cutOut_(ev, s, e);
+  });
+  if (recurring) calendar_().createEvent(CLOSED_TITLE, new Date(s), new Date(e));
+  return { ok: true };
+}
+
+/** פתיחה/סגירה של כמה קוביות בבת אחת. changes: [{time:'09:40', open:true}] */
+function adminSetSlots(dateKey, changes) {
+  requireOwner_();
+  dayRange_(dateKey);
+  var list = (changes || []).slice(0, 40);
+  return withLock_(function () {
+    var results = list.map(function (c) {
+      try { var r = toggleSlot_(dateKey, String(c.time), !!c.open); r.time = String(c.time); return r; }
+      catch (err) { return { ok: false, time: String(c.time), error: String(err && err.message || err).replace(/^.*Error:\s*/, '') }; }
+    });
+    return { ok: results.every(function (r) { return r.ok; }), results: results };
+  });
 }
 
 /** פתיחת שעות: יוצר אירוע "פנוי". */
