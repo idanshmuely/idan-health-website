@@ -24,7 +24,7 @@ var CONFIG = {
   MIN_NOTICE_MINUTES: 120,       // כמה זמן מראש לפחות אפשר לקבוע
   CHANGE_LIMIT_MINUTES: 720,     // עד כמה זמן לפני הטיפול מטופל יכול לשנות או לבטל (12 שעות)
   TIME_ZONE: 'Asia/Jerusalem',
-  CALENDAR_ID: '',               // ריק = היומן הראשי של החשבון שמפרסם את הקוד
+  CALENDAR_ID: 'idanhealth@gmail.com', // היומן של עידן הבריאות (גם כשנכנסים לניהול מחשבון אחר)
   EXTRA_BLOCKING_CALENDARS: [],  // יומנים נוספים שאירועים בהם יסגרו שעות (אופציונלי)
   MAX_BOOKINGS_PER_PHONE_PER_DAY: 3
 };
@@ -125,7 +125,9 @@ function formatLocal_(ms) {
 /* ---------- גישה ליומן ---------- */
 
 function calendar_() {
-  return CONFIG.CALENDAR_ID ? CalendarApp.getCalendarById(CONFIG.CALENDAR_ID) : CalendarApp.getDefaultCalendar();
+  var cal = CONFIG.CALENDAR_ID ? CalendarApp.getCalendarById(CONFIG.CALENDAR_ID) : CalendarApp.getDefaultCalendar();
+  if (!cal) throw new Error('no_calendar');
+  return cal;
 }
 
 function isTransparent_(ev) {

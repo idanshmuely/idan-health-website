@@ -5,11 +5,15 @@
  * גוגל מחזיר את כתובת המשתמש רק לבעלים עצמו; לזרים היא ריקה.
  * ====================================================================== */
 
+// החשבונות שמורשים לפתוח את עמוד הניהול. הבדיקה נעשית בשרת בכל קריאה ובכל שינוי.
+var ADMIN_EMAILS = ['idanhealth@gmail.com', 'idanshmuely@gmail.com'];
+
 function isOwner_() {
-  var active = '', effective = '';
-  try { active = String(Session.getActiveUser().getEmail() || ''); } catch (e) {}
-  try { effective = String(Session.getEffectiveUser().getEmail() || ''); } catch (e) {}
-  return !!active && !!effective && active.toLowerCase() === effective.toLowerCase();
+  var active = '';
+  try { active = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) {}
+  if (!active) return false;
+  for (var i = 0; i < ADMIN_EMAILS.length; i++) if (ADMIN_EMAILS[i].toLowerCase() === active) return true;
+  return false;
 }
 
 function requireOwner_() {
@@ -69,8 +73,17 @@ function kindOf_(ev) {
   if (isFreeTitle_(t)) return 'free';
   if (t === CLOSED_TITLE) return 'closed';
   if (ev.isAllDayEvent()) return 'other';
-  var mine = true;
-  try { mine = ev.isOwnedByMe(); } catch (e) {}
+  var mine = null;
+  try { mine = !!ev.isOwnedByMe(); } catch (e) {}
+  if (mine !== true) {
+    // נכנסים לניהול גם מחשבון אחר: אירוע שנוצר באחד מחשבונות המרפאה נחשב תור.
+    try {
+      var cr = ev.getCreators() || [];
+      for (var i = 0; i < cr.length; i++) {
+        if (ADMIN_EMAILS.indexOf(String(cr[i]).toLowerCase()) >= 0) { mine = true; break; }
+      }
+    } catch (e) { if (mine === null) mine = true; }
+  }
   return mine ? 'appointment' : 'other';
 }
 
