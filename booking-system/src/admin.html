@@ -27,6 +27,7 @@ header h1{margin:0;font-size:18px}
 .pill.ap{background:#f4ecd9;color:#7a5a1d}
 .day.sel .pill{background:#ffffff26;color:#fff}
 .day.weekend .dn{opacity:.6}
+.day.more{justify-content:center;color:var(--green);font-size:14px;border:1px dashed var(--line);margin-top:6px}
 /* שעות – משמאל */
 .hours{min-width:0;padding:16px 0 24px}
 .dtitle{font-size:22px;color:var(--forest);margin:0}
@@ -89,7 +90,7 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
   .days{padding:6px}
   .hours{padding:10px 0 20px}
   .dnav{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-  .dnav #todayDays{grid-column:1 / -1;grid-row:1}
+  .dnav{grid-template-columns:1fr}
   .dnav button{font-size:12px;min-height:34px;padding:0 2px}
   .rangebar{gap:6px;padding:8px}
   .day{padding:6px;flex-direction:column;align-items:flex-start}
@@ -109,7 +110,7 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
 <div class="layout">
   <aside class="days" aria-label="ימים">
     <h2>ימים</h2>
-    <div class="dnav"><button type="button" id="prevDays" aria-label="שבועיים קודמים">› קודם</button><button type="button" id="todayDays">היום</button><button type="button" id="nextDays" aria-label="שבועיים הבאים">הבא ‹</button></div>
+    <div class="dnav"><button type="button" id="prevDays" aria-label="להציג גם שבועיים אחורה">› ימים קודמים</button><button type="button" id="todayDays">היום</button></div>
     <div id="dayList"></div>
   </aside>
   <main class="hours">
@@ -174,7 +175,7 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
   function mins(hhmm) { return parseInt(hhmm.slice(0, 2), 10) * 60 + parseInt(hhmm.slice(3, 5), 10); }
   function hhmmOf(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
 
-  var current = todayKey(), daysFrom = todayKey(), DAYS = 14, SLOT = 40;
+  var current = todayKey(), daysFrom = todayKey(), DAYS = 21, CHUNK = 14, SLOT = 40, loadingMore = false;
   var dayData = null, daySums = {};
 
   /* ---------- שרת אמיתי או הדגמה ---------- */
@@ -314,12 +315,27 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
 
 
   /* ---------- רשימת הימים (מימין) ---------- */
-  function loadDays() {
-    return call('adminDays', daysFrom, DAYS).then(function (r) {
-      if (!r || !r.ok) return;
-      r.days.forEach(function (d) { daySums[d.dateKey] = d; });
+  /* טוען סיכומים לטווח ימים, בחלקים של עד 31 ימים (מגבלת השרת). */
+  function loadDays(from, n) {
+    from = from || daysFrom; n = n || DAYS;
+    var parts = [];
+    for (var i = 0; i < n; i += 31) parts.push(call('adminDays', shiftKey(from, i), Math.min(31, n - i)));
+    return Promise.all(parts).then(function (rs) {
+      rs.forEach(function (r) { if (r && r.ok) r.days.forEach(function (d) { daySums[d.dateKey] = d; }); });
       renderDays();
-    }).catch(function (e) { $('dayList').textContent = errText(e); });
+    }).catch(function (e) { $('summary').textContent = errText(e); });
+  }
+  /* גלילה בלי הגבלה: כשמגיעים לתחתית הרשימה נטענים עוד שבועיים. */
+  function moreDays() {
+    if (loadingMore) return;
+    loadingMore = true;
+    var start = shiftKey(daysFrom, DAYS);
+    DAYS += CHUNK; renderDays();
+    loadDays(start, CHUNK).then(function () { loadingMore = false; checkMore(); }, function () { loadingMore = false; });
+  }
+  function checkMore() {
+    var d = document.querySelector('.days');
+    if (d && d.scrollHeight - d.scrollTop - d.clientHeight < 200) moreDays();
   }
   function renderDays() {
     var box = $('dayList'); box.innerHTML = '';
@@ -339,6 +355,8 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
         box.appendChild(b);
       })(shiftKey(daysFrom, i));
     }
+    var more = el('button', 'day more', 'עוד ימים ‹'); more.type = 'button';
+    more.addEventListener('click', moreDays); box.appendChild(more);
   }
   function refreshSum(k) {
     return call('adminDays', k, 1).then(function (r) { if (r && r.ok) { daySums[k] = r.days[0]; renderDays(); } }).catch(function () {});
@@ -616,12 +634,13 @@ details.tool summary{cursor:pointer;font-weight:bold;color:var(--forest);min-hei
     }
     go(false);
   });
-  $('prevDays').addEventListener('click', function () { daysFrom = shiftKey(daysFrom, -DAYS); renderDays(); loadDays(); });
-  $('nextDays').addEventListener('click', function () { daysFrom = shiftKey(daysFrom, DAYS); renderDays(); loadDays(); });
-  $('todayDays').addEventListener('click', function () { daysFrom = todayKey(); current = todayKey(); renderDays(); loadDays(); load(); });
+  $('prevDays').addEventListener('click', function () { var old = daysFrom; daysFrom = shiftKey(daysFrom, -CHUNK); DAYS += CHUNK; renderDays(); loadDays(daysFrom, CHUNK); document.querySelector('.days').scrollTop = 0; });
+  $('todayDays').addEventListener('click', function () { daysFrom = todayKey(); DAYS = 21; current = todayKey(); renderDays(); loadDays(); load(); document.querySelector('.days').scrollTop = 0; });
+  document.querySelector('.days').addEventListener('scroll', checkMore);
+  window.addEventListener('resize', checkMore);
   $('refresh').addEventListener('click', function () { loadDays(); load(); });
   if (!hasServer) $('demo').hidden = false;
-  renderDays(); loadDays(); load();
+  renderDays(); loadDays().then(checkMore); load();
 })();
 </script>
 </body>
