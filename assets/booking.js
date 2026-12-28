@@ -115,7 +115,8 @@
     });
     state.days = days;
     var wrap = $('booking-days'); wrap.innerHTML = '';
-    if (!order.length) { $('booking-times').innerHTML = ''; setMsg('כרגע אין תורים פנויים באתר. אפשר לשלוח הודעה בוואטסאפ ונמצא זמן.'); return; }
+    if (!order.length) { $('booking-times').innerHTML = ''; if ($('booking-picker')) $('booking-picker').hidden = true; setMsg('כרגע אין תורים פנויים באתר. אפשר לשלוח הודעה בוואטסאפ ונמצא זמן.'); return; }
+    if ($('booking-picker')) $('booking-picker').hidden = false;
     if (!state.day || !days[state.day]) state.day = order[0];
     order.forEach(function (k) {
       var b = document.createElement('button');
@@ -130,6 +131,8 @@
 
   function renderTimes() {
     var wrap = $('booking-times'); wrap.innerHTML = '';
+    var list = state.days[state.day] || [];
+    var tt = $('booking-times-title'); if (tt) tt.textContent = list.length ? 'שעות פנויות ב' + dayFmt.format(list[0].start) : 'שעות פנויות';
     (state.days[state.day] || []).forEach(function (s) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'bk-time';

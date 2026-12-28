@@ -4,7 +4,7 @@ Safe to rerun: it never touches booking/ content (only its nav, css version and 
 import re, json, os, html, sys
 ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'content-src')
-CSSV = '7'
+CSSV = '8'
 def rd(p): return open(os.path.join(ROOT, p), encoding='utf-8').read()
 def wr(p, s):
     full = os.path.join(ROOT, p); os.makedirs(os.path.dirname(full) or '.', exist_ok=True)
