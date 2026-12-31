@@ -64,6 +64,7 @@ page('recipes/index.html', 'מתכונים', frag('recipes.html'))
 # since Dec 31 2026 its address only forwards here (Google saw the two as duplicates).
 disc = rd('recommended-products/index.html')
 rec = re.sub(r'<title>.*?</title>', '<title>מוצרים מומלצים – עידן הבריאות</title>', disc, count=1)
+rec = rec.replace('<h1>מוצרים בהנחה</h1>', '<h1>מוצרים מומלצים</h1>', 1)
 wr('recommended-products/index.html', fix_common(rec, '../'))
 wr('discount-products/index.html',
    '<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8"><title>מוצרים מומלצים – עידן הבריאות</title>'
