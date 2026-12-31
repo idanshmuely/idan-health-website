@@ -69,3 +69,7 @@ h1,h2,h3,h4,h5,h6,.brand strong,.pill,.main-nav a {font-family:'Varela Round',Ar
 .bk-picker[hidden]{display:none}
 
 .bk-gender{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 22px}.bk-gender legend{font-weight:bold;color:var(--forest);padding:0;margin-bottom:4px}.bk-form .bk-gender label{font-weight:normal;display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}.bk-form .bk-gender input{width:20px;height:20px;padding:0;margin:0;accent-color:var(--forest)}
+
+/* product photos (Dec 31 2026) */
+.discount-product .product-picture,.discount-product .product-picture-noviks{height:260px;background:#fff;border:1px solid #eef1ea}
+.discount-product .product-picture img{width:auto;height:auto;max-height:244px;max-width:100%}

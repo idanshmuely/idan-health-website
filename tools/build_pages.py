@@ -4,7 +4,7 @@ Safe to rerun: it never touches booking/ content (only its nav, css version and 
 import re, json, os, html, sys
 ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'content-src')
-CSSV = '10'
+CSSV = '11'
 def rd(p): return open(os.path.join(ROOT, p), encoding='utf-8').read()
 def wr(p, s):
     full = os.path.join(ROOT, p); os.makedirs(os.path.dirname(full) or '.', exist_ok=True)
@@ -77,7 +77,7 @@ consult_main = (
  '<div class="wrap content-shell"><article class="entry-content consult">'
  + frag('consult-intro.html') +
  '<figure class="consult-figure"><img src="../assets/doctor-chan-original.png" alt="ד״ר צ׳אן יאמן" width="260" loading="eager"></figure>'
- '<p><strong>חדש: ייעוץ היברידי בניסוי</strong> — מתחילים בחיפוש בתכני האתר. המערכת עדיין לא מחוברת למאגר המסמכים המקצועי.</p>'
+ '<p>כתבו שאלה, והעוזר הווירטואלי יחפש לכם תשובה בתכני האתר.</p>'
  '<div class="chat-box" id="chat-box">'
  '<div class="chat-title">🌿 התייעצו עם ד״ר צ׳אן יאמן</div>'
  '<div class="chat-log" id="chat-log" role="log" aria-live="polite">'
@@ -93,7 +93,7 @@ consult_main = (
  '<p class="note-small">הייעוץ ניתן באמצעות בינה מלאכותית למידע כללי בלבד ואינו מהווה אבחון, טיפול או תחליף לייעוץ רפואי. אין למסור פרטים רפואיים מזהים בצ׳אט. במצב חירום יש לפנות לעזרה רפואית דחופה.</p>'
  '</article></div>')
 page('consultation/index.html', 'ייעוץ עם ד״ר צ׳אן יאמן', consult_main,
-     '<script src="../assets/chat-config.js?v=1" defer></script><script src="../assets/site-docs.js?v=1" defer></script><script src="../assets/chat.js?v=1" defer></script>', 'consult-page')
+     '<script src="../assets/chat-config.js?v=1" defer></script><script src="../assets/site-docs.js?v=2" defer></script><script src="../assets/chat.js?v=1" defer></script>', 'consult-page')
 
 # ---------- existing pages: nav, css, chat button ----------
 for p, pre in [('index.html', ''), ('booking/index.html', '../'), ('privacy/index.html', '../'),
